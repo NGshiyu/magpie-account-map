@@ -576,7 +576,7 @@
       cardEl.innerHTML = [
         `<option value="all">${esc(t("filter.allCards"))}</option>`,
         `<option value="none">${esc(t("filter.noCard"))}</option>`,
-        ...cards.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</option>`),
+        ...cards.map((c) => `<option value="${esc(c.id)}">${esc(cardOptionLabel(c))}</option>`),
       ].join("");
       cardEl.value = state.card;
     }
@@ -612,8 +612,12 @@
       const channel = $("#pickChannel");
       if (channel) {
         const chosen = channel.value;
-        channel.innerHTML = `<option value="">${esc(t("pick.keep"))}</option>` +
-          ["direct", "apple"].map((ch) => `<option value="${ch}">${esc(t(`ch.${ch}`))}</option>`).join("");
+        const added = pickChannelChoices(state.data?.maintainers);
+        channel.innerHTML = [
+          `<option value="">${esc(t("pick.keep"))}</option>`,
+          `<option value="direct">${esc(t("ch.direct"))}</option>`,
+          ...added.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`),
+        ].join("");
         if ([...channel.options].some((o) => o.value === chosen)) channel.value = chosen;
       }
       const card = $("#pickCard");
@@ -622,12 +626,54 @@
         card.innerHTML = [
           `<option value="">${esc(t("pick.keep"))}</option>`,
           `<option value="none">${esc(t("filter.noCard"))}</option>`,
-          ...(state.data?.paymentCards || []).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</option>`),
+          ...(state.data?.paymentCards || []).map((c) => `<option value="${esc(c.id)}">${esc(cardOptionLabel(c))}</option>`),
         ].join("");
         if ([...card.options].some((o) => o.value === chosen)) card.value = chosen;
       }
     }
     syncLangButton();
+  }
+
+  function cardOptionLabel(c) {
+    const name = String(c?.name || "").trim();
+    const last4 = String(c?.last4 || "").trim();
+    const brand = String(c?.brand || "").trim();
+    const parts = [];
+    if (name) parts.push(name);
+    if (last4 && !name.includes(last4)) parts.push(last4);
+    if (brand && !name.includes(brand) && brand !== last4) parts.push(brand);
+    return parts.join(" \u00b7 ");
+  }
+
+  function pickChannelLabel(m) {
+    const meta = getChannelMeta(m.channel);
+    const region = String(m.region || "").trim();
+    const short = meta.short || meta.label || "";
+    return region && !short.includes(region) ? `${short} \u00b7 ${region}` : short;
+  }
+
+  function pickChannelChoices(maintainers) {
+    const added = (maintainers || []).filter((m) => m && m.id && m.channel && m.channel !== "direct");
+    const bases = added.map((m) => pickChannelLabel(m));
+    const counts = new Map();
+    for (const base of bases) counts.set(base, (counts.get(base) || 0) + 1);
+    return added.map((m, i) => {
+      const base = bases[i];
+      const who = String(m.email || m.label || "").trim();
+      return { value: `m:${m.id}`, label: counts.get(base) > 1 && who ? `${base} \u00b7 ${who}` : base };
+    });
+  }
+
+  function pickChannelWrite(value, maintainers) {
+    if (!value) return null;
+    if (value === "direct") return { billingChannel: "direct", maintainerId: "" };
+    if (!String(value).startsWith("m:")) return null;
+    const found = (maintainers || []).find((m) => m.id === String(value).slice(2));
+    if (!found || !found.channel || found.channel === "direct") return null;
+    return {
+      billingChannel: String(found.channel).startsWith("apple") ? "apple" : "",
+      maintainerId: found.id,
+    };
   }
 
   function pickMark(id) {
@@ -1405,7 +1451,7 @@
     const channel = getServiceEffectiveChannel(s);
     const subject = channel && getChannelMeta(channel);
     const cardPills = (s.cards || [])
-      .map((c) => `<span class="badge badge-card">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`)
+      .map((c) => `<span class="badge badge-card">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`)
       .join("");
 
     return `
@@ -1444,7 +1490,7 @@
 
     const cardPills = [
       ...m.cards.map(
-        (c) => `<span class="badge badge-card">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`,
+        (c) => `<span class="badge badge-card">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`,
       ),
       ...(m.balance !== null && m.balance > 0
         ? [
@@ -1875,12 +1921,12 @@
                         : t("svc.notInMagpie");
                       const priceLabel = formatServicePrice(s);
                       const directCards = (s.cards || [])
-                        .map((c) => `<span class="badge badge-card" style="margin:1px">${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`)
+                        .map((c) => `<span class="badge badge-card" style="margin:1px">${esc(cardOptionLabel(c))}</span>`)
                         .join("");
                       let billingCell = `<span style="color:var(--dim)">${esc(t("svc.notSet"))}</span>`;
                       if (m) {
                         const mCards = [
-                          ...m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${esc(c.name)}</span>`),
+                          ...m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${esc(cardOptionLabel(c))}</span>`),
                           ...(m.balance !== null && m.balance > 0
                             ? [`<span class="badge badge-subtle" style="margin:1px">${esc(t("cards.balance", { val: m.balance, cur: m.balanceCurrency }))}</span>`]
                             : []),
@@ -3354,7 +3400,7 @@
           <dl class="kv-list">
             <dt>${esc(t("drawer.channel"))}</dt><dd><span class="badge ${ch.cls}">${esc(ch.short)}</span> ${m.region ? esc(m.region) : ""}</dd>
             <dt>${esc(t("drawer.status"))}</dt><dd><span class="badge ${statusCls(m.status)}">${esc(t(`mstatus.${m.status}`))}</span></dd>
-            <dt>${esc(t("drawer.cards"))}</dt><dd>${m.cards.length ? m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`).join("") : esc(t("drawer.unbound"))}</dd>
+            <dt>${esc(t("drawer.cards"))}</dt><dd>${m.cards.length ? m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`).join("") : esc(t("drawer.unbound"))}</dd>
             <dt>${esc(t("drawer.balance"))}</dt><dd>${m.balance !== null ? `${esc(m.balance)} ${esc(m.balanceCurrency)}` : "-"}</dd>
             <dt>${esc(t("drawer.estMonthly"))}</dt><dd>${mMonthly > 0 ? esc(t("drawer.perMonth", { val: formatDisplayMoney(mMonthly, dispCur) })) : "-"}</dd>
             <dt>${esc(t("drawer.devices"))}</dt><dd>${m.devices.length ? m.devices.map((dev) => `<div style="display:flex;align-items:center;gap:5px">${ICONS.phone} ${esc(dev.name)}</div>`).join("") : esc(m.deviceLabel || "-")}</dd>
@@ -3419,7 +3465,7 @@
           ? `<span class="badge ${getChannelMeta(getServiceEffectiveChannel(s)).cls}">${esc(getChannelMeta(getServiceEffectiveChannel(s)).short)}</span>`
           : esc(t("drawer.notSpecified"));
       const directCardsHtml = (s.cards || []).length
-        ? `<dt>${esc(t("drawer.directCards"))}</dt><dd>${s.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`).join("")}</dd>`
+        ? `<dt>${esc(t("drawer.directCards"))}</dt><dd>${s.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`).join("")}</dd>`
         : "";
       const renewRuleText = [renewDateLabel(s) || t("svc.notSet"), s.dateSource && t(`date.${s.dateSource}`),
         s.renewsMonthly && t("ops.dayLabel", { day: s.renewDay }),
@@ -3871,7 +3917,7 @@
           <label class="field">
             <span>${esc(t("ed.cardBrand"))}</span>
             <select id="ed_brand">
-              ${["Visa", "Mastercard", "Amex", "UnionPay", "GiftCard", "PayPal", "Alipay", "Other"].map((b) => `<option value="${b}" ${c.brand === b ? "selected" : ""}>${b}</option>`).join("")}
+              ${["Visa", "Mastercard", "Amex", "UnionPay", "GiftCard", "PayPal", "Alipay", "Link", "Other"].map((b) => `<option value="${b}" ${c.brand === b ? "selected" : ""}>${b}</option>`).join("")}
             </select>
           </label>
           <label class="field">
@@ -4641,9 +4687,14 @@
     try {
       for (const id of ids) {
         const payload = { id };
-        if (channel) {
-          payload.billingChannel = channel;
-          payload.maintainerId = "";
+        const channelWrite = pickChannelWrite(channel, state.data?.maintainers);
+        if (channel && !channelWrite) {
+          showToast(t("pick.needTarget"), "bad");
+          return;
+        }
+        if (channelWrite) {
+          payload.billingChannel = channelWrite.billingChannel;
+          payload.maintainerId = channelWrite.maintainerId;
         }
         if (card) payload.cardIds = card === "none" ? [] : [card];
         const res = await apiFetch("api/services", { method: "POST", body: JSON.stringify(payload) });

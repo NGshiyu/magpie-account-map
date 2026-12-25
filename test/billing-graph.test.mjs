@@ -22,6 +22,7 @@ function graphHarness() {
   vm.runInContext(source.slice(source.indexOf("  function getServiceEffectiveChannel("), source.indexOf("  function getVisibleServicesForMaintainer(")), sandbox);
   vm.runInContext(source.slice(source.indexOf("  function renewDateLabel("), source.indexOf("  function renewWhenText(")), sandbox);
   vm.runInContext(source.slice(source.indexOf("  function renderGraphView("), source.indexOf("  // View 3:")), sandbox);
+  vm.runInContext(source.slice(source.indexOf("  function cardOptionLabel("), source.indexOf("  function pickMark(")), sandbox);
   return sandbox;
 }
 const card = (id) => ({ id, name: id });
@@ -143,4 +144,44 @@ test("the same plan without a sign-in is one subscription, not another unmatched
   ];
   const distinct = buildViewModel({ ledger, onlyRouted: false, magpieLive: { connected: false, accounts: [] } });
   assert.equal(distinct.services.length, 2);
+});
+
+test("card menus show name, last four digits and brand", () => {
+  const harness = graphHarness();
+  assert.equal(harness.cardOptionLabel({ name: "dtcpay", last4: "7796", brand: "Visa" }), "dtcpay \u00b7 7796 \u00b7 Visa");
+  assert.equal(harness.cardOptionLabel({ name: "dtcpay \u00b7 7796", last4: "7796", brand: "Mastercard" }), "dtcpay \u00b7 7796 \u00b7 Mastercard");
+  assert.equal(harness.cardOptionLabel({ name: "Free\u767d\u5ad6", last4: "", brand: "" }), "Free\u767d\u5ad6");
+});
+
+test("batch channel list is the added accounts, with region", () => {
+  const harness = graphHarness();
+  harness.getChannelMeta = (channel) => ({ short: channel === "apple" ? "AppStore" : channel, label: channel });
+  assert.deepEqual(harness.pickChannelChoices([]), []);
+  assert.deepEqual(
+    harness.pickChannelChoices([
+      { id: "direct-1", channel: "direct", region: "" },
+      { id: "us", channel: "apple", region: "US", email: "us@example.invalid" },
+      { id: "hk", channel: "apple", region: "HK", email: "hk@example.invalid" },
+    ]).map((item) => item.label),
+    ["AppStore \u00b7 US", "AppStore \u00b7 HK"],
+  );
+  assert.deepEqual(
+    harness.pickChannelChoices([
+      { id: "a", channel: "apple", region: "US", email: "one@example.invalid" },
+      { id: "b", channel: "apple", region: "US", email: "two@example.invalid" },
+    ]).map((item) => item.label),
+    ["AppStore \u00b7 US \u00b7 one@example.invalid", "AppStore \u00b7 US \u00b7 two@example.invalid"],
+  );
+  assert.equal(harness.pickChannelWrite("", []), null);
+  assert.equal(harness.pickChannelWrite("apple", []), null);
+  const written = (value, rows) => JSON.parse(JSON.stringify(harness.pickChannelWrite(value, rows)));
+  assert.deepEqual(written("direct", []), { billingChannel: "direct", maintainerId: "" });
+  assert.deepEqual(written("m:us", [{ id: "us", channel: "apple", region: "US" }]), {
+    billingChannel: "apple",
+    maintainerId: "us",
+  });
+  assert.deepEqual(written("m:play", [{ id: "play", channel: "google-play", region: "US" }]), {
+    billingChannel: "",
+    maintainerId: "play",
+  });
 });
