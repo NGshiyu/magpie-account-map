@@ -1451,7 +1451,7 @@
     const channel = getServiceEffectiveChannel(s);
     const subject = channel && getChannelMeta(channel);
     const cardPills = (s.cards || [])
-      .map((c) => `<span class="badge badge-card">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`)
+      .map((c) => `<span class="badge badge-card">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`)
       .join("");
 
     return `
@@ -1490,7 +1490,7 @@
 
     const cardPills = [
       ...m.cards.map(
-        (c) => `<span class="badge badge-card">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`,
+        (c) => `<span class="badge badge-card">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`,
       ),
       ...(m.balance !== null && m.balance > 0
         ? [
@@ -1921,12 +1921,12 @@
                         : t("svc.notInMagpie");
                       const priceLabel = formatServicePrice(s);
                       const directCards = (s.cards || [])
-                        .map((c) => `<span class="badge badge-card" style="margin:1px">${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`)
+                        .map((c) => `<span class="badge badge-card" style="margin:1px">${esc(cardOptionLabel(c))}</span>`)
                         .join("");
                       let billingCell = `<span style="color:var(--dim)">${esc(t("svc.notSet"))}</span>`;
                       if (m) {
                         const mCards = [
-                          ...m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${esc(c.name)}</span>`),
+                          ...m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${esc(cardOptionLabel(c))}</span>`),
                           ...(m.balance !== null && m.balance > 0
                             ? [`<span class="badge badge-subtle" style="margin:1px">${esc(t("cards.balance", { val: m.balance, cur: m.balanceCurrency }))}</span>`]
                             : []),
@@ -3400,7 +3400,7 @@
           <dl class="kv-list">
             <dt>${esc(t("drawer.channel"))}</dt><dd><span class="badge ${ch.cls}">${esc(ch.short)}</span> ${m.region ? esc(m.region) : ""}</dd>
             <dt>${esc(t("drawer.status"))}</dt><dd><span class="badge ${statusCls(m.status)}">${esc(t(`mstatus.${m.status}`))}</span></dd>
-            <dt>${esc(t("drawer.cards"))}</dt><dd>${m.cards.length ? m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`).join("") : esc(t("drawer.unbound"))}</dd>
+            <dt>${esc(t("drawer.cards"))}</dt><dd>${m.cards.length ? m.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`).join("") : esc(t("drawer.unbound"))}</dd>
             <dt>${esc(t("drawer.balance"))}</dt><dd>${m.balance !== null ? `${esc(m.balance)} ${esc(m.balanceCurrency)}` : "-"}</dd>
             <dt>${esc(t("drawer.estMonthly"))}</dt><dd>${mMonthly > 0 ? esc(t("drawer.perMonth", { val: formatDisplayMoney(mMonthly, dispCur) })) : "-"}</dd>
             <dt>${esc(t("drawer.devices"))}</dt><dd>${m.devices.length ? m.devices.map((dev) => `<div style="display:flex;align-items:center;gap:5px">${ICONS.phone} ${esc(dev.name)}</div>`).join("") : esc(m.deviceLabel || "-")}</dd>
@@ -3465,7 +3465,7 @@
           ? `<span class="badge ${getChannelMeta(getServiceEffectiveChannel(s)).cls}">${esc(getChannelMeta(getServiceEffectiveChannel(s)).short)}</span>`
           : esc(t("drawer.notSpecified"));
       const directCardsHtml = (s.cards || []).length
-        ? `<dt>${esc(t("drawer.directCards"))}</dt><dd>${s.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(c.name)}${c.last4 ? ` ${esc(c.last4)}` : ""}</span>`).join("")}</dd>`
+        ? `<dt>${esc(t("drawer.directCards"))}</dt><dd>${s.cards.map((c) => `<span class="badge badge-card" style="margin:1px">${ICONS.card} ${esc(cardOptionLabel(c))}</span>`).join("")}</dd>`
         : "";
       const renewRuleText = [renewDateLabel(s) || t("svc.notSet"), s.dateSource && t(`date.${s.dateSource}`),
         s.renewsMonthly && t("ops.dayLabel", { day: s.renewDay }),
